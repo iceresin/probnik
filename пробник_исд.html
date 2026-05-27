@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Пробник ИСД — Чернолесье</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400;1,600&family=Neuton:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f0b;
+    --surface: #131710;
+    --card: #1a1f14;
+    --card-hover: #1f2619;
+    --border: #2a3320;
+    --accent: #8fad5a;
+    --accent-dim: #5a7a32;
+    --gold: #c4a35a;
+    --gold-dim: #8a6f35;
+    --text: #d4cfc0;
+    --text-dim: #7a7560;
+    --text-faint: #3a3830;
+    --done-bg: #141c10;
+    --done-border: #3a5020;
+    --done-text: #6a8a48;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Neuton', Georgia, serif;
+    font-size: 18px;
+    line-height: 1.6;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── noise texture overlay ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    opacity: 0.6;
+  }
+
+  /* ── decorative background circles ── */
+  .bg-orb {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(80px);
+    pointer-events: none;
+    z-index: 0;
+  }
+  .bg-orb-1 { width: 600px; height: 600px; background: radial-gradient(circle, rgba(60,80,30,0.18) 0%, transparent 70%); top: -200px; right: -150px; }
+  .bg-orb-2 { width: 400px; height: 400px; background: radial-gradient(circle, rgba(80,55,20,0.12) 0%, transparent 70%); bottom: 100px; left: -100px; }
+
+  /* ── header ── */
+  header {
+    position: relative; z-index: 10;
+    text-align: center;
+    padding: 72px 24px 48px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .header-rune {
+    font-size: 11px;
+    letter-spacing: 0.35em;
+    text-transform: uppercase;
+    color: var(--accent-dim);
+    margin-bottom: 20px;
+    display: block;
+    opacity: 0;
+    animation: fadeUp 0.8s ease 0.1s forwards;
+  }
+
+  header h1 {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: clamp(40px, 6vw, 72px);
+    font-weight: 600;
+    color: var(--text);
+    letter-spacing: 0.03em;
+    line-height: 1.1;
+    opacity: 0;
+    animation: fadeUp 0.8s ease 0.25s forwards;
+  }
+
+  header h1 em {
+    font-style: italic;
+    color: var(--gold);
+  }
+
+  .header-sub {
+    margin-top: 16px;
+    font-size: 15px;
+    color: var(--text-dim);
+    letter-spacing: 0.06em;
+    opacity: 0;
+    animation: fadeUp 0.8s ease 0.4s forwards;
+  }
+
+  /* ── progress bar ── */
+  .progress-wrap {
+    position: sticky; top: 0; z-index: 100;
+    padding: 14px 32px;
+    background: rgba(13,15,11,0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .progress-label {
+    font-size: 12px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+
+  .progress-bar {
+    flex: 1;
+    height: 3px;
+    background: var(--text-faint);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent-dim), var(--accent));
+    border-radius: 2px;
+    transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    width: 0%;
+  }
+
+  .progress-count {
+    font-size: 13px;
+    color: var(--accent);
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 600;
+    white-space: nowrap;
+    min-width: 50px;
+    text-align: right;
+  }
+
+  /* ── main layout ── */
+  main {
+    position: relative; z-index: 10;
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 48px 24px 120px;
+  }
+
+  /* ── section labels ── */
+  .section-label {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin: 52px 0 24px;
+    opacity: 0;
+    animation: fadeUp 0.7s ease forwards;
+  }
+
+  .section-label:first-child { margin-top: 0; }
+
+  .section-label-line {
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .section-label-text {
+    font-size: 11px;
+    letter-spacing: 0.35em;
+    text-transform: uppercase;
+    color: var(--accent-dim);
+    white-space: nowrap;
+  }
+
+  /* ── card ── */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    margin-bottom: 16px;
+    overflow: hidden;
+    transition: border-color 0.25s, box-shadow 0.25s;
+    opacity: 0;
+    transform: translateY(14px);
+    animation: fadeUp 0.6s ease forwards;
+    position: relative;
+  }
+
+  .card:hover {
+    border-color: var(--accent-dim);
+    box-shadow: 0 4px 32px rgba(0,0,0,0.4);
+  }
+
+  .card.done {
+    background: var(--done-bg);
+    border-color: var(--done-border);
+  }
+
+  .card.done:hover {
+    border-color: var(--done-text);
+  }
+
+  /* priority badge */
+  .card.priority .card-number-wrap::after {
+    content: '★';
+    position: absolute;
+    top: -4px; right: -6px;
+    font-size: 10px;
+    color: var(--gold);
+  }
+
+  .card-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 18px;
+    padding: 22px 24px;
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .card-number-wrap {
+    position: relative;
+    flex-shrink: 0;
+    width: 34px; height: 34px;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 2px;
+    transition: border-color 0.25s, background 0.25s;
+  }
+
+  .card:hover .card-number-wrap { border-color: var(--accent-dim); }
+
+  .card.done .card-number-wrap {
+    background: rgba(90,122,50,0.15);
+    border-color: var(--done-text);
+  }
+
+  .card-number {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text-dim);
+    transition: color 0.25s;
+  }
+
+  .card.done .card-number { color: var(--done-text); }
+  .card.priority .card-number { color: var(--gold); }
+
+  .card-check {
+    display: none;
+    color: var(--done-text);
+    font-size: 16px;
+  }
+
+  .card.done .card-check { display: block; }
+  .card.done .card-number-num { display: none; }
+
+  .card-question {
+    flex: 1;
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 20px;
+    line-height: 1.4;
+    color: var(--text);
+    padding-top: 4px;
+    transition: color 0.25s;
+  }
+
+  .card.done .card-question { color: var(--text-dim); }
+
+  .card-toggle {
+    flex-shrink: 0;
+    width: 24px; height: 24px;
+    margin-top: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-faint);
+    transition: color 0.25s, transform 0.3s;
+    font-size: 14px;
+  }
+
+  .card.open .card-toggle { transform: rotate(180deg); color: var(--accent-dim); }
+
+  /* ── answer area ── */
+  .card-body {
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .card.open .card-body { max-height: 800px; }
+
+  .card-body-inner {
+    padding: 0 24px 22px 76px;
+  }
+
+  .card-divider {
+    height: 1px;
+    background: var(--border);
+    margin-bottom: 18px;
+  }
+
+  textarea {
+    width: 100%;
+    background: rgba(0,0,0,0.3);
+    border: 1px solid var(--text-faint);
+    border-radius: 3px;
+    color: var(--text);
+    font-family: 'Neuton', Georgia, serif;
+    font-size: 17px;
+    line-height: 1.65;
+    padding: 14px 16px;
+    resize: vertical;
+    min-height: 120px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+
+  textarea:focus {
+    border-color: var(--accent-dim);
+    box-shadow: 0 0 0 3px rgba(90,122,50,0.1);
+  }
+
+  textarea::placeholder { color: var(--text-faint); }
+
+  .card-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 14px;
+  }
+
+  .btn-done {
+    background: none;
+    border: 1px solid var(--accent-dim);
+    color: var(--accent);
+    font-family: 'Neuton', serif;
+    font-size: 14px;
+    letter-spacing: 0.12em;
+    padding: 8px 20px;
+    border-radius: 2px;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+  }
+
+  .btn-done:hover {
+    background: rgba(90,122,50,0.15);
+  }
+
+  .card.done .btn-done {
+    border-color: var(--text-faint);
+    color: var(--text-faint);
+  }
+
+  .card.done .btn-done:hover {
+    background: rgba(255,255,255,0.04);
+    border-color: var(--text-dim);
+    color: var(--text-dim);
+  }
+
+  .chars-hint {
+    font-size: 13px;
+    color: var(--text-faint);
+    margin-left: auto;
+  }
+
+  /* ── completion banner ── */
+  .done-banner {
+    display: none;
+    position: fixed;
+    bottom: 32px; left: 50%; transform: translateX(-50%);
+    z-index: 200;
+    background: var(--card);
+    border: 1px solid var(--done-border);
+    border-radius: 4px;
+    padding: 16px 28px;
+    text-align: center;
+    animation: slideUp 0.5s ease;
+    box-shadow: 0 8px 48px rgba(0,0,0,0.6);
+  }
+
+  .done-banner.visible { display: block; }
+
+  .done-banner p {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 20px;
+    color: var(--accent);
+  }
+
+  .done-banner span {
+    display: block;
+    font-size: 13px;
+    color: var(--text-dim);
+    margin-top: 4px;
+    letter-spacing: 0.08em;
+  }
+
+  .close-banner {
+    position: absolute; top: 8px; right: 12px;
+    background: none; border: none;
+    color: var(--text-faint); cursor: pointer;
+    font-size: 16px; line-height: 1;
+  }
+
+  /* ── animations ── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(14px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes slideUp {
+    from { opacity: 0; transform: translate(-50%, 20px); }
+    to   { opacity: 1; transform: translate(-50%, 0); }
+  }
+
+  /* stagger cards */
+  .card:nth-child(1)  { animation-delay: 0.05s; }
+  .card:nth-child(2)  { animation-delay: 0.10s; }
+  .card:nth-child(3)  { animation-delay: 0.15s; }
+  .card:nth-child(4)  { animation-delay: 0.20s; }
+  .card:nth-child(5)  { animation-delay: 0.25s; }
+  .card:nth-child(6)  { animation-delay: 0.30s; }
+  .card:nth-child(7)  { animation-delay: 0.35s; }
+  .card:nth-child(8)  { animation-delay: 0.40s; }
+  .card:nth-child(9)  { animation-delay: 0.45s; }
+  .card:nth-child(10) { animation-delay: 0.50s; }
+
+  /* ── scrollbar ── */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--accent-dim); }
+
+  /* ── mobile ── */
+  @media (max-width: 600px) {
+    .card-body-inner { padding-left: 24px; }
+    .card-question { font-size: 18px; }
+    header { padding: 48px 20px 36px; }
+    main { padding: 32px 16px 100px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="bg-orb bg-orb-1"></div>
+<div class="bg-orb bg-orb-2"></div>
+
+<header>
+  <span class="header-rune">Чернолесье · Испытание сферы деятельности</span>
+  <h1>Пробник <em>ИСД</em></h1>
+  <p class="header-sub">Отвечай в своём темпе · Жирным — приоритетные вопросы</p>
+</header>
+
+<div class="progress-wrap">
+  <span class="progress-label">Готово</span>
+  <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+  <span class="progress-count" id="progressCount">0 / 30</span>
+</div>
+
+<main id="main"></main>
+
+<div class="done-banner" id="doneBanner">
+  <button class="close-banner" onclick="closeBanner()">✕</button>
+  <p>Молодец, всё заполнено!</p>
+  <span>Твои ответы сохранены в браузере</span>
+</div>
+
+<script>
+const questions = [
+  // Иерархия и структура
+  { section: "Иерархия и структура", n: 1,  priority: true,  text: "Назови каждую ступень иерархии, начиная с самой нижней. Кратко опиши каждую." },
+  { section: null,                    n: 2,  priority: true,  text: "Кто такие судьбоносцы? Перечисли их имена и сферы." },
+  { section: null,                    n: 3,  priority: true,  text: "Расскажи про должность Юнца. Кто и как может её получить?" },
+  { section: null,                    n: 4,  priority: false, text: "Что за должность старцев? Есть ли у них какие-либо ограничения?" },
+  { section: null,                    n: 5,  priority: false, text: "Кто такие странники? Какие права они имеют?" },
+  // Сферы деятельности
+  { section: "Сферы деятельности",    n: 6,  priority: true,  text: "Расскажи о сферах деятельности: что это, как называются, кто за них ответственен?" },
+  { section: null,                    n: 7,  priority: false, text: "Раздели наши племенные блоги по сферам." },
+  { section: null,                    n: 8,  priority: false, text: "Назови облик и имена духов-покровителей сфер." },
+  { section: null,                    n: 29, priority: true,  text: "Назови судьбоносца самобытности и приведи два примера его обязанностей, которые он выполняет как лидер данной сферы." },
+  // Правила и наказы
+  { section: "Правила и порядок",     n: 9,  priority: true,  text: "Что такое наказы? Сколько их всего?" },
+  { section: null,                    n: 10, priority: false, text: "Что такое гостевание, для чего оно используется и кому одобряется?" },
+  { section: null,                    n: 13, priority: false, text: "Расскажи о подаче идей. Кому их можно предложить и какие правила?" },
+  { section: null,                    n: 16, priority: false, text: "Расскажи про собрания. Кем, где и когда проводятся? Приведи три примера, что могут на них обсуждать." },
+  // Территория
+  { section: "Территория",            n: 11, priority: true,  text: "Назови спорные локации и расскажи о них: кому принадлежат, их особенности, кто может на них находиться?" },
+  { section: null,                    n: 12, priority: false, text: "Тропинка — что за локация? Кто может там находиться, нужно ли выполнить какие-либо требования?" },
+  { section: null,                    n: 14, priority: false, text: "Назови наши внелагерные локации со спавнами. Что и во сколько там появляется, кто собирает ресурсы?" },
+  { section: null,                    n: 15, priority: false, text: "Где на нашей территории есть выходы на неофициальные нейтральные территории? Кому и при каких условиях можно туда выходить?" },
+  { section: null,                    n: 17, priority: false, text: "Расскажи про территорию рыкарей. Где она находится, кто может там находиться?" },
+  { section: null,                    n: 18, priority: false, text: "Есть ли у нас границы с какими-нибудь племенами? Расскажи про них, если есть." },
+  { section: null,                    n: 19, priority: false, text: "Расскажи про наши воды. Где находятся, всем ли можно туда ходить?" },
+  { section: null,                    n: 20, priority: false, text: "Есть ли у нас союз с какими-либо племенами? Если да, то что он даёт?" },
+  { section: null,                    n: 26, priority: false, text: "Кто может беспрепятственно посещать обычные нейтральные земли и туннели? Почему?" },
+  // Обряды и духи
+  { section: "Обряды и духовная жизнь", n: 21, priority: true, text: "Что такое обряд обретения духа? Кем и где проводится? Имеет ли этот обряд какие-либо традиции?" },
+  { section: null,                    n: 22, priority: false, text: "Что ты можешь рассказать о духах, выдаваемых на обряде? Откуда берётся, к примеру, «огонь связи»?" },
+  { section: null,                    n: 23, priority: false, text: "Расскажи про Соболя-Медоеда." },
+  { section: null,                    n: 24, priority: false, text: "Расскажи про Хранителей Тепла. Чем они отличаются от воителей, есть ли у них какой-либо отряд и лидер?" },
+  { section: null,                    n: 25, priority: false, text: "Кто такие служители Инэ? Чем они занимаются?" },
+  { section: null,                    n: 30, priority: true,  text: "Кратко опиши испытания, необходимые последователю для посвящения. Все ли из них обязательны?" },
+  // Игровые механики
+  { section: "Игровые механики",      n: 27, priority: false, text: "Назови все локации, на которых доступна охота (локация – вид дичи). Какие существуют находки, где и сколько баллов дают?" },
+  { section: null,                    n: 28, priority: false, text: "Что такое племенная лотерея? Кто и как может там участвовать и что можно выиграть?" },
+];
+
+const STORAGE_KEY = 'isd_probnik_answers_v1';
+const DONE_KEY    = 'isd_probnik_done_v1';
+
+let answers = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+let doneSet = new Set(JSON.parse(localStorage.getItem(DONE_KEY) || '[]'));
+
+function saveAnswers() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(answers));
+  localStorage.setItem(DONE_KEY, JSON.stringify([...doneSet]));
+}
+
+function updateProgress() {
+  const total = questions.length;
+  const done  = doneSet.size;
+  const pct   = total ? (done / total * 100) : 0;
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('progressCount').textContent = done + ' / ' + total;
+  if (done === total && total > 0) {
+    document.getElementById('doneBanner').classList.add('visible');
+  }
+}
+
+function closeBanner() {
+  document.getElementById('doneBanner').classList.remove('visible');
+}
+
+function toggleCard(idx) {
+  const card = document.getElementById('card-' + idx);
+  card.classList.toggle('open');
+}
+
+function markDone(idx) {
+  const card = document.getElementById('card-' + idx);
+  const isDone = doneSet.has(idx);
+  const btn = card.querySelector('.btn-done');
+  if (isDone) {
+    doneSet.delete(idx);
+    card.classList.remove('done');
+    btn.textContent = 'Отметить готовым';
+  } else {
+    doneSet.add(idx);
+    card.classList.add('done');
+    btn.textContent = 'Снять отметку';
+  }
+  saveAnswers();
+  updateProgress();
+}
+
+function onTextInput(idx, el) {
+  answers[idx] = el.value;
+  const hint = el.closest('.card-body-inner').querySelector('.chars-hint');
+  if (hint) hint.textContent = el.value.length + ' симв.';
+  saveAnswers();
+}
+
+// Build DOM
+const main = document.getElementById('main');
+let lastSection = null;
+
+questions.forEach((q, i) => {
+  // Section label
+  if (q.section && q.section !== lastSection) {
+    lastSection = q.section;
+    const lbl = document.createElement('div');
+    lbl.className = 'section-label';
+    lbl.style.animationDelay = (i * 0.04) + 's';
+    lbl.innerHTML = `
+      <div class="section-label-line"></div>
+      <span class="section-label-text">${q.section}</span>
+      <div class="section-label-line"></div>
+    `;
+    main.appendChild(lbl);
+  }
+
+  const savedText = answers[q.n] || '';
+  const isDone    = doneSet.has(q.n);
+
+  const card = document.createElement('div');
+  card.className = 'card' + (isDone ? ' done' : '') + (q.priority ? ' priority' : '');
+  card.id = 'card-' + q.n;
+  card.style.animationDelay = (0.05 + i * 0.04) + 's';
+
+  card.innerHTML = `
+    <div class="card-header" onclick="toggleCard(${q.n})">
+      <div class="card-number-wrap">
+        <span class="card-number card-number-num">${q.n}</span>
+        <span class="card-number card-check">✓</span>
+      </div>
+      <div class="card-question">${q.priority ? '<strong>' + q.text + '</strong>' : q.text}</div>
+      <div class="card-toggle">▾</div>
+    </div>
+    <div class="card-body">
+      <div class="card-body-inner">
+        <div class="card-divider"></div>
+        <textarea
+          placeholder="Напиши свой ответ здесь…"
+          oninput="onTextInput(${q.n}, this)"
+        >${savedText}</textarea>
+        <div class="card-actions">
+          <button class="btn-done" onclick="markDone(${q.n})">
+            ${isDone ? 'Снять отметку' : 'Отметить готовым'}
+          </button>
+          <span class="chars-hint">${savedText.length} симв.</span>
+        </div>
+      </div>
+    </div>
+  `;
+  main.appendChild(card);
+});
+
+updateProgress();
+
+// Auto-open first card
+const first = document.querySelector('.card');
+if (first) first.classList.add('open');
+</script>
+</body>
+</html>
